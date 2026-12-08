@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Lakehouse",
+    "displayName": "APS_DXA",
+    "description": "APS Digital Experience Analytics - medallion (bronze/silver/gold), migrated from Incorta"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "f8ff0395-4a62-5d43-8ffe-8a9713939961"
+  }
+}

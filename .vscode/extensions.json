@@ -1,0 +1,8 @@
+﻿{
+  "recommendations": [
+    "SynapseVSCode.synapse",
+    "fabric.vscode-fabric",
+    "ms-python.python",
+    "ms-mssql.mssql"
+  ]
+}

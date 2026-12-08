@@ -1,0 +1,836 @@
+<?xml version="1.0" encoding="UTF-8"?><loader name="Digital_Experience_Analytics_Schema" schema="Digital_Experience_Analytics_Schema" version="1.0" xml:base="schemas/455_loader.xml"><datasets><transformer incremental="true" language="sql" table="Digital_Experience_Analytics_Schema.YPP_Events"><script>WITH AllEvents AS (
+    SELECT
+        EventName,
+        EventIdentifier,
+        ClientId,
+        Created,
+        EventTime,
+        PensionPlan,
+        MemberIdentifier,
+        MIN(
+            CASE
+                EventParameter
+                WHEN 'customEvent:stepname' THEN ParameterValue
+            END
+        ) AS StepName,
+        MIN(
+            CASE
+                EventParameter
+                WHEN 'customEvent:result' THEN ParameterValue
+            END
+        ) AS StepResult
+    FROM
+        Digital_Experience_Analytics_Schema.All_Events AS AE
+    WHERE
+        EventParameter IN ('customEvent:stepname', 'customEvent:result')
+    GROUP BY
+        EventIdentifier,
+        EventName,
+        EventTime,
+        ClientId,
+        Created,
+        PensionPlan,
+        MemberIdentifier
+)
+SELECT
+    DISTINCT EventIdentifier,
+    ClientId,
+    Created,
+    EventName,
+    EventTime,
+    PensionPlan,
+    MemberIdentifier,
+    StepName,
+    StepResult,
+    er.Step_Result_Description AS StepResultDescription,
+    CASE
+        WHEN isnull(es.Step_Order) THEN 0
+        ELSE es.Step_Order
+    END AS StepOrder,
+    es.Total_Steps AS MaximumSteps,
+    to_date(EventTime) AS EventDate
+FROM
+    AllEvents ae
+    LEFT JOIN Digital_Experience_Analytics_Schema.YPP_Event_Steps es ON ae.EventName = es.Event_Name
+    AND ae.StepName = es.Step_Name
+
+    LEFT JOIN Digital_Experience_Analytics_Schema.YPP_Event_Results er ON ae.EventName = er.Event_Name
+    AND AE.StepResult=er.Step_Result_Code</script><incrementalScript>WITH AllEvents AS (
+    SELECT
+        EventName,
+        EventIdentifier,
+        ClientId,
+        Created,
+        EventTime,
+        PensionPlan,
+        MemberIdentifier,
+        MIN(
+            CASE
+                EventParameter
+                WHEN 'customEvent:stepname' THEN ParameterValue
+            END
+        ) AS StepName,
+        MIN(
+            CASE
+                EventParameter
+                WHEN 'customEvent:result' THEN ParameterValue
+            END
+        ) AS StepResult
+    FROM
+        Digital_Experience_Analytics_Schema.All_Events AS AE
+    WHERE
+        EventParameter IN ('customEvent:stepname', 'customEvent:result')
+        AND Created &gt; ?
+    GROUP BY
+        EventIdentifier,
+        EventName,
+        EventTime,
+        ClientId,
+        Created,
+        PensionPlan,
+        MemberIdentifier
+)
+SELECT
+    DISTINCT EventIdentifier,
+    ClientId,
+    Created,
+    EventName,
+    EventTime,
+    PensionPlan,
+    MemberIdentifier,
+    StepName,
+    StepResult,
+    er.Step_Result_Description AS StepResultDescription,
+    CASE
+        WHEN isnull(es.Step_Order) THEN 0
+        ELSE es.Step_Order
+    END AS StepOrder,
+    es.Total_Steps AS MaximumSteps,
+    to_date(EventTime) AS EventDate
+FROM
+    AllEvents ae
+    LEFT JOIN Digital_Experience_Analytics_Schema.YPP_Event_Steps es ON AE.EventName = ES.Event_Name
+    AND ae.StepName = es.Step_Name
+    
+    LEFT JOIN Digital_Experience_Analytics_Schema.YPP_Event_Results er ON ae.EventName = er.Event_Name
+    AND AE.StepResult=er.Step_Result_Code</incrementalScript><incrementalMethod>1</incrementalMethod><incrementalCol>Created</incrementalCol><properties/></transformer><transformer incremental="true" language="sql" table="Digital_Experience_Analytics_Schema.Sessions"><script>SELECT
+    DISTINCT S.Id AS SessionIdentifier,
+    S.ClientId,
+    S.MemberId AS MemberIdentifier,
+    CASE
+        WHEN Length(S.NewOrReturning) = 0 THEN 'Not Logged In'
+        ELSE S.NewOrReturning
+    END AS SessionType,
+    S.PlanCode AS PensionPlan,
+    S.CreatedOn AS StartTime,
+    S.LandingPagePlusQueryString AS LandingPage,
+    to_date(S.CreatedOn) AS StartDate
+FROM
+    APSPlanAnalytics_Schema.Sessions S</script><incrementalScript>SELECT
+    DISTINCT S.Id AS SessionIdentifier,
+    S.ClientId,
+    S.MemberId AS MemberIdentifier,
+    CASE
+        WHEN Length(S.NewOrReturning) = 0 THEN 'Not Logged In'
+        ELSE S.NewOrReturning
+    END AS SessionType,
+    S.PlanCode AS PensionPlan,
+    S.CreatedOn AS StartTime,
+    S.LandingPagePlusQueryString AS LandingPage,
+    to_date(S.CreatedOn) AS StartDate
+FROM
+    APSPlanAnalytics_Schema.Sessions S
+WHERE
+    S.CreatedOn &gt; ?</incrementalScript><incrementalMethod>1</incrementalMethod><incrementalCol>StartDate</incrementalCol><properties/></transformer><transformer incremental="true" language="sql" table="Digital_Experience_Analytics_Schema.All_Events"><script>SELECT
+    E.Id as EventIdentifier,
+    E.ClientId,
+    EP.EventId,
+    E.Created,
+    E.Name as EventName,
+    E.OccurredOn AS EventTime,
+    E.Plancode as PensionPlan,
+    E.MemberId AS MemberIdentifier,
+    EP.Name AS EventParameter,
+    EP.Value AS ParameterValue,
+    to_date(E.OccurredOn) AS EventDate,
+    E.Modified
+FROM
+    APSPlanAnalytics_Schema.Events E
+    LEFT JOIN APSPlanAnalytics_Schema.EventParameters EP ON E.Id = EP.EventId
+    WHERE E.Name &lt;&gt; 'EmployerLogin' AND upper(EP.Value) NOT LIKE '%/PAGE/EMPLOYER-HUB%'
+    AND upper(EP.Value) NOT LIKE '%/PAGE/ER-%'</script><incrementalScript>SELECT&#13;
+    E.Id as EventIdentifier,&#13;
+    E.ClientId,&#13;
+    EP.EventId,&#13;
+    E.Created,&#13;
+    E.Name as EventName,&#13;
+    E.OccurredOn AS EventTime,&#13;
+    E.Plancode as PensionPlan,&#13;
+    E.MemberId AS MemberIdentifier,&#13;
+    EP.Name AS EventParameter,&#13;
+    EP.Value AS ParameterValue,&#13;
+    to_date(E.OccurredOn) AS EventDate,&#13;
+    E.Modified&#13;
+FROM&#13;
+    APSPlanAnalytics_Schema.Events E&#13;
+    LEFT JOIN APSPlanAnalytics_Schema.EventParameters EP ON E.Id = EP.EventId&#13;
+    WHERE E.Name &lt;&gt; 'EmployerLogin' AND upper(EP.Value) NOT LIKE '%/PAGE/EMPLOYER-HUB%'&#13;
+    AND upper(EP.Value) NOT LIKE '%/PAGE/ER-%' AND E.Modified &gt; ?</incrementalScript><incrementalMethod>1</incrementalMethod><incrementalCol>Modified</incrementalCol><properties/></transformer><transformer language="sql" table="Digital_Experience_Analytics_Schema.Current_Member_Details"><script>WITH PlanMembers AS (&#13;
+    SELECT&#13;
+        m.MEM_PersonID,&#13;
+        m.MEM_Identifier AS Member_Identifier,&#13;
+        m.MEM_First_Name AS First_Name,&#13;
+        m.MEM_Last_Name AS Last_Name,&#13;
+        ms.PLNMEM_Pension_Plan AS Pension_Plan,&#13;
+        ms.PLNMEM_Current_Status AS Current_Plan_Status,&#13;
+        ms.PLNMEM_Current_Sub_Status AS Current_Plan_Substatus,&#13;
+        ms.PLNMEM_Previous_Status AS Previous_Plan_Status,&#13;
+        m.MEM_Gender AS Gender,&#13;
+        m.MEM_Current_Age AS Current_Age,&#13;
+        m.MEM_Birth_Date AS Birth_Date,&#13;
+        m.MEM_Marital_Status AS Marital_Status,&#13;
+        ms.PLNMEM_MembershipID AS MembershipID&#13;
+    FROM&#13;
+        Consolidated_Schema.Members m&#13;
+        JOIN ArielDB_Schema.Memberships ms ON m.MEM_PersonID = ms.PLNMEM_PersonID&#13;
+    WHERE&#13;
+        ms.PLNMEM_Current_Plan_Membership = 'Yes'&#13;
+        AND MS.PLNMEM_MembershipID NOT IN (&#13;
+            SELECT&#13;
+                EIERR_MembershipID&#13;
+            FROM&#13;
+                ArielDB_Schema.EnrolmentsInError&#13;
+        )&#13;
+        AND MS.PLNMEM_Current_Sub_Status NOT IN ('Alternate payee') -- pensioner in pay *****&#13;
+        AND ms.PLNMEM_Pension_Plan IN ('PSPP', 'LAPP', 'MEPP', 'SFPP', 'PJPP')&#13;
+),&#13;
+PensionersInPay AS (&#13;
+    -- Pensioners in Pay (including SUSPENDED PENSIONERS)&#13;
+    SELECT&#13;
+        DISTINCT IF(&#13;
+            PENALW_Recipient_Type = 'Participant',&#13;
+            p.PENALW_PersonID,&#13;
+            NULL&#13;
+        ) AS PersonID,&#13;
+        p.PENALW_SpouseID AS SpouseID,&#13;
+        p.PENALW_BeneficiaryID AS BeneficiaryID,&#13;
+        p.PENALW_Recipient_Identifier AS CRMID,&#13;
+        p.PENALW_Base_Pension_Plan AS PensionPlan,&#13;
+        p.PENALW_Membership_ID AS MembershipID,&#13;
+        CASE&#13;
+            WHEN p.PENALW_Recipient_Type = 'Participant' THEN 'Member as Pensioner'&#13;
+            WHEN p.PENALW_Recipient_Type = 'Spouse'&#13;
+            AND P.PENALW_Relationship_Breakdown_Flag = 'Yes' THEN 'Separated Spouse'&#13;
+            WHEN p.PENALW_Recipient_Type = 'Spouse'&#13;
+            AND P.PENALW_Relationship_Breakdown_Flag = 'No' THEN 'Surviving Spouse'&#13;
+            ELSE p.PENALW_Recipient_Type&#13;
+        END AS PersonType,&#13;
+        p.PENALW_Active_Flag,&#13;
+        IF(&#13;
+            p.PENALW_Recipient_Type = 'Participant',&#13;
+            'Yes',&#13;
+            'No'&#13;
+        ) AS ParticipantFlag,&#13;
+        'No' AS SuspendedPensioner,&#13;
+        ms.PLNMEM_MEM_Identifier AS Member_Identifier&#13;
+    FROM&#13;
+        ArielDB_Schema.PensionAllowances p&#13;
+        JOIN ArielDB_Schema.Memberships ms ON p.PENALW_Membership_ID = ms.PLNMEM_MembershipID&#13;
+    WHERE&#13;
+        p.PENALW_Active_Flag = 'Yes'&#13;
+        AND ms.PLNMEM_Current_Status = 'Pensioner'&#13;
+        AND PENALW_Allowance_Name LIKE '%Base%'&#13;
+        AND PENALW_Allowance_Name NOT LIKE '%Temporary%'&#13;
+        AND PENALW_Allowance_Name NOT LIKE '%Offset%'&#13;
+        AND PENALW_Pension_Plan IN ('PSPP', 'LAPP', 'MEPP', 'SFPP', 'PJPP')&#13;
+),&#13;
+CurrentAllowance AS (&#13;
+    SELECT&#13;
+        p.PENALW_Recipient_Identifier,&#13;
+        p.PENALW_Base_Pension_Plan,&#13;
+        P.PENALW_Membership_ID,&#13;
+        P.PENALW_Recipient_Type,&#13;
+        MAX(P.ODSID_ArielDB_PensionAllowances) AS MaxAllowanceID&#13;
+    FROM&#13;
+        ArielDB_Schema.PensionAllowances P&#13;
+    WHERE&#13;
+        P.PENALW_Recipient_Type NOT IN ('Not payable')&#13;
+        AND P.PENALW_Start_Date &lt;= current_date()&#13;
+        AND P.PENALW_Active_Flag = 'No'&#13;
+        AND p.PENALW_Allowance_Name LIKE '%Base%'&#13;
+        AND p.PENALW_Allowance_Name NOT LIKE '%Temporary%'&#13;
+        AND p.PENALW_Allowance_Name NOT LIKE '%Offset%'&#13;
+        AND PENALW_Pension_Plan IN ('PSPP', 'LAPP', 'MEPP', 'SFPP', 'PJPP')&#13;
+    GROUP BY&#13;
+        P.PENALW_Recipient_Identifier,&#13;
+        p.PENALW_Base_Pension_Plan,&#13;
+        P.PENALW_Membership_ID,&#13;
+        P.PENALW_Recipient_Type&#13;
+),&#13;
+SuspendedPensioners AS (&#13;
+    -- Suspended Pensioners - Allowance Active Flag = NO&#13;
+    SELECT&#13;
+        DISTINCT IF(&#13;
+            p.PENALW_Recipient_Type = 'Participant',&#13;
+            p.PENALW_PersonID,&#13;
+            NULL&#13;
+        ) AS PersonID,&#13;
+        p.PENALW_SpouseID AS SpouseID,&#13;
+        p.PENALW_BeneficiaryID AS BeneficiaryID,&#13;
+        p.PENALW_Recipient_Identifier AS CRMID,&#13;
+        p.PENALW_Base_Pension_Plan AS PensionPlan,&#13;
+        p.PENALW_Membership_ID AS MembershipID,&#13;
+        CASE&#13;
+            WHEN p.PENALW_Recipient_Type = 'Participant' THEN 'Member as Pensioner'&#13;
+            WHEN p.PENALW_Recipient_Type = 'Spouse'&#13;
+            AND p.PENALW_Relationship_Breakdown_Flag = 'Yes' THEN 'Separated Spouse'&#13;
+            WHEN p.PENALW_Recipient_Type = 'Spouse'&#13;
+            AND p.PENALW_Relationship_Breakdown_Flag = 'No' THEN 'Surviving Spouse'&#13;
+            ELSE p.PENALW_Recipient_Type&#13;
+        END AS PersonType,&#13;
+        p.PENALW_Active_Flag,&#13;
+        IF(&#13;
+            p.PENALW_Recipient_Type = 'Participant',&#13;
+            'Yes',&#13;
+            'No'&#13;
+        ) AS ParticipantFlag,&#13;
+        'Yes' AS SuspendedPensioner,&#13;
+        MS.PLNMEM_MEM_Identifier AS Member_Identifier&#13;
+    FROM&#13;
+        ArielDB_Schema.PensionAllowances p&#13;
+        JOIN ArielDB_Schema.Memberships ms ON p.PENALW_Membership_ID = ms.PLNMEM_MembershipID&#13;
+        JOIN Consolidated_Schema.Members m ON ms.PLNMEM_PersonID = m.MEM_PersonID&#13;
+        JOIN CurrentAllowance c ON c.MaxAllowanceID = p.ODSID_ArielDB_PensionAllowances&#13;
+    WHERE&#13;
+        ms.PLNMEM_Current_Status = 'Pensioner'&#13;
+        AND P.PENALW_Active_Flag = 'No'&#13;
+        AND PENALW_Allowance_Name LIKE '%Base%'&#13;
+        AND PENALW_Allowance_Name NOT LIKE '%Temporary%'&#13;
+        AND PENALW_Allowance_Name NOT LIKE '%Offset%'&#13;
+        AND p.PENALW_Start_Date &lt;= current_date()&#13;
+        AND p.PENALW_Recipient_Type NOT IN ('Not payable')&#13;
+        AND p.PENALW_Membership_ID NOT IN (&#13;
+            SELECT&#13;
+                MembershipID&#13;
+            FROM&#13;
+                PensionersInPay pip&#13;
+            WHERE&#13;
+                p.PENALW_Membership_ID = pip.MembershipID&#13;
+        )&#13;
+        AND PENALW_Pension_Plan IN ('PSPP', 'LAPP', 'MEPP', 'SFPP', 'PJPP')&#13;
+),&#13;
+AllPensionersInPay AS (&#13;
+    SELECT&#13;
+        *&#13;
+    FROM&#13;
+        SuspendedPensioners&#13;
+    UNION&#13;
+    SELECT&#13;
+        *&#13;
+    FROM&#13;
+        PensionersInPay&#13;
+),&#13;
+Employments AS (&#13;
+    SELECT&#13;
+        *&#13;
+    FROM&#13;
+        (&#13;
+            SELECT&#13;
+                E.EMPLY_MEM_Identifier,&#13;
+                E.EMPLY_PersonID,&#13;
+                E.EMPLY_MembershipID,&#13;
+                E.EMPLY_Pension_Plan,&#13;
+                E.EMPLY_EmploymentID,&#13;
+                E.EMPLY_Employee_Number,&#13;
+                E.EMPLY_Employer_Number,&#13;
+                E.EMPLY_Employer_Name,&#13;
+                E.EMPLY_Department_ID,&#13;
+                E.EMPLY_Affiliation,&#13;
+                CASE&#13;
+                    WHEN E.EMPLY_Employment_Type = 'Regular' THEN 'Full Time'&#13;
+                    WHEN E.EMPLY_Employment_Type = 'Part time' THEN 'Part Time'&#13;
+                    ELSE NULL&#13;
+                END AS EMPLY_Employment_Type,&#13;
+                ES.ER_Employer_Sector AS Employment_Sector,&#13;
+                E.EMPLY_Last_Annual_Data_Update_Date,&#13;
+                E.EMPLY_Date_of_Hire,&#13;
+                ROW_NUMBER() OVER(&#13;
+                    PARTITION BY E.EMPLY_PersonID,&#13;
+                    E.EMPLY_Pension_Plan&#13;
+                    ORDER BY&#13;
+                        IFNULL(&#13;
+                            E.EMPLY_Termination_Date,&#13;
+                            '29990101'&#13;
+                        ) DESC,&#13;
+                        E.EMPLY_Date_of_Hire DESC&#13;
+                ) AS RowNum&#13;
+            FROM&#13;
+                PlanMembers M&#13;
+                LEFT JOIN ArielDB_Schema.Employments E ON M.MembershipID = E.EMPLY_MembershipID&#13;
+                LEFT JOIN ArielDB_Schema.Employers ES ON E.EMPLY_Employer_Number = ES.ER_Employer_Number&#13;
+            WHERE&#13;
+                E.EMPLY_MembershipID NOT IN (&#13;
+                    SELECT&#13;
+                        EIERR_MembershipID&#13;
+                    FROM&#13;
+                        ArielDB_Schema.EnrolmentsInError&#13;
+                )&#13;
+        ) ES&#13;
+    WHERE&#13;
+        ES.RowNum = 1&#13;
+),&#13;
+TotalService AS (&#13;
+    SELECT&#13;
+        SRVTXN_PersonID,&#13;
+        SRVTXN_Pension_Plan,&#13;
+        SUM(s.SRVTXN_Service_Amount) TotalService&#13;
+    FROM&#13;
+        ArielDB_Schema.vw_ServiceTransactions s&#13;
+    WHERE&#13;
+        s.SRVTXN_Pension_Plan IN ('PSPP', 'LAPP', 'MEPP', 'SFPP', 'PJPP')&#13;
+    GROUP BY&#13;
+        SRVTXN_PersonID,&#13;
+        SRVTXN_Pension_Plan&#13;
+),&#13;
+Buybacks AS (&#13;
+    SELECT&#13;
+        BBCNT_PersonID,&#13;
+        BBCNT_MEM_IdentIFier,&#13;
+        BBCNT_Pension_Plan,&#13;
+        COUNT(B.BBCNT_BuybackContractID) AS BB_Count&#13;
+    FROM&#13;
+        ArielDB_Schema.BuybackContracts B&#13;
+    WHERE&#13;
+        B.BBCNT_MEM_IdentIFier IS NOT NULL&#13;
+        AND B.BBCNT_Reason_Code NOT LIKE '%ER%'&#13;
+        AND B.BBCNT_Contract_Status IN('Acquired')&#13;
+        AND B.BBCNT_Pension_Plan IN ('PSPP', 'LAPP', 'MEPP', 'SFPP', 'PJPP')&#13;
+    GROUP BY&#13;
+        BBCNT_PersonID,&#13;
+        BBCNT_MEM_IdentIFier,&#13;
+        BBCNT_Pension_Plan&#13;
+),&#13;
+EnrichedAddress AS (&#13;
+    SELECT&#13;
+        Distinct sim.Identifier as sim_identifier,&#13;
+        sim.Mailing_Zip_Postal_Code,&#13;
+        en.Country,&#13;
+        en.Zip_Postal_Code,&#13;
+        en.Place_Name,&#13;
+        en.City,&#13;
+        en.State_Province_Name,&#13;
+        en.State_Province_Code,&#13;
+        en.Area_Type,&#13;
+        en.Region,&#13;
+        en.Geocode&#13;
+    FROM&#13;
+        Simplified_Schema.ContactInfo sim&#13;
+        LEFT JOIN Enrichment_Schema.MV_Postal_Zip_Code en on upper(&#13;
+            substring(trim(sim.Mailing_Zip_Postal_Code), 1, 3)&#13;
+        ) = en.Zip_Postal_Code&#13;
+),&#13;
+Members AS (&#13;
+    SELECT&#13;
+        m.Member_Identifier AS Identifier,&#13;
+        m.First_Name,&#13;
+        m.Last_Name,&#13;
+        Pension_Plan,&#13;
+        e.EMPLY_Employer_Number AS Employer_Number,&#13;
+        e.EMPLY_Employee_Number AS Employee_Number,&#13;
+        e.EMPLY_Department_ID AS Department_ID,&#13;
+        m.Current_Plan_Status,&#13;
+        m.Current_Plan_Substatus AS Current_Plan_Sub_Status,&#13;
+        m.Previous_Plan_Status,&#13;
+        m.Gender,&#13;
+        m.Current_Age,&#13;
+        m.Birth_Date,&#13;
+        m.Marital_Status,&#13;
+        sca.Age_Range_Long as Age_Group,&#13;
+        scl.Generations AS Generation,&#13;
+        wfg.Work_Force_Label AS Workforce_Group,&#13;
+        s.TotalService AS Total_Service,&#13;
+        IF(ISNULL(bb.BBCNT_MEM_IdentIFier), 0, 1) AS Buy_Back_Flag,&#13;
+        bb.BB_Count AS Buy_Back_Count,&#13;
+        e.EMPLY_Employer_Number AS Latest_Employer,&#13;
+        e.EMPLY_Affiliation AS Affiliation,&#13;
+        e.EMPLY_Employment_Type AS Employment_Type,&#13;
+        e.Employment_Sector AS Employment_Sector,&#13;
+        c.Residential_City AS City,&#13;
+        c.Residential_State_Province AS State_Province_Name,&#13;
+        adr.Area_Type,&#13;
+        adr.Region,&#13;
+        c.Residential_Country_Region AS Country,&#13;
+        c.Residential_Zip_Postal_Code AS Zip_Postal_Code,&#13;
+        sca.Range_Type AS Age_Sort,&#13;
+        scl.Gen_Type_Id AS Generation_Sort,&#13;
+        wfg.Age_Sort AS Workforce_Group_Sort,&#13;
+        c.Residential_Valid_Address AS Valid_Address,&#13;
+        p.SuspendedPensioner AS Suspended_Pensioner,&#13;
+        IFNULL(p.PersonType, 'Member') AS Pensioner_Type&#13;
+    FROM&#13;
+        PlanMembers m&#13;
+        LEFT JOIN Employments e ON m.MembershipID = e.EMPLY_MembershipID&#13;
+        LEFT JOIN TotalService s ON e.EMPLY_PersonID = s.SRVTXN_PersonID&#13;
+        AND e.EMPLY_Pension_Plan = s.SRVTXN_Pension_Plan&#13;
+        LEFT JOIN Simplified_Schema.ContactInfo c ON m.Member_Identifier = c.Identifier&#13;
+        LEFT JOIN Buybacks bb ON e.EMPLY_PersonID = bb.BBCNT_PersonID&#13;
+        AND m.Pension_Plan = bb.BBCNT_Pension_Plan&#13;
+        LEFT JOIN AllPensionersInPay p ON m.MembershipID = p.MembershipID&#13;
+        AND P.ParticipantFlag = 'Yes'&#13;
+        LEFT JOIN Enrichment_Schema.Stats_Canada_Gen_Labels scl ON YEAR(m.Birth_Date) &gt;= scl.Min_Year_Born&#13;
+        AND YEAR(m.Birth_Date) &lt;= scl.Max_Year_Born&#13;
+        LEFT JOIN Enrichment_Schema.WorkForce_Age_Group wfg ON m.Current_Age &gt;= wfg.Min_Age&#13;
+        AND m.Current_Age &lt;= wfg.Max_Age&#13;
+        LEFT JOIN Enrichment_Schema.Stats_Canada_Age_Groups sca ON m.Current_Age &gt;= sca.Min_Age&#13;
+        AND m.Current_Age &lt;= sca.Max_Age&#13;
+        LEFT JOIN EnrichedAddress adr ON m.Member_Identifier = adr.sim_identifier&#13;
+    WHERE&#13;
+        m.Pension_Plan IN ('PSPP', 'LAPP', 'MEPP', 'SFPP', 'PJPP')&#13;
+),&#13;
+NonMembers AS (&#13;
+    SELECT&#13;
+        DISTINCT p.CRMID AS Identifier,&#13;
+        c.First_Name AS First_Name,&#13;
+        c.Last_Name AS Last_Name,&#13;
+        p.PensionPlan AS Pension_Plan,&#13;
+        string(null) AS Employer_Number,&#13;
+        string(null) AS Employee_Number,&#13;
+        string(null) AS Department_ID,&#13;
+        string(null) AS Current_Plan_Status,&#13;
+        string(null) AS Current_Plan_Sub_Status,&#13;
+        string(null) AS Previous_Plan_Status,&#13;
+        c.Gender,&#13;
+        c.Current_Age AS Current_Age,&#13;
+        c.Birth_Date AS Birth_Date,&#13;
+        c.Marital_Status AS Marital_Status,&#13;
+        sca.Age_Range_Long as Age_Group,&#13;
+        scl.Generations AS Generation,&#13;
+        wfg.Work_Force_Label AS Workforce_Group,&#13;
+        CAST(null AS DOUBLE) AS Total_Service,&#13;
+        int(null) AS Buy_Back_Flag,&#13;
+        int(null) AS Buy_Back_Count,&#13;
+        int(null) AS Latest_Employer,&#13;
+        string(null) AS Affiliation,&#13;
+        string(null) AS Employment_Type,&#13;
+        string(null) AS Employment_Sector,&#13;
+        c.Residential_City AS City,&#13;
+        c.Residential_State_Province AS State_Province_Name,&#13;
+        adr.Area_Type,&#13;
+        adr.Region,&#13;
+        c.Residential_Country_Region AS Country,&#13;
+        c.Residential_Zip_Postal_Code AS Zip_Postal_Code,&#13;
+        sca.Range_Type AS Age_Sort,&#13;
+        scl.Gen_Type_Id AS Generation_Sort,&#13;
+        wfg.Age_Sort AS Workforce_Group_Sort,&#13;
+        c.Residential_Valid_Address AS Valid_Address,&#13;
+        p.SuspendedPensioner AS Suspended_Pensioner,&#13;
+        p.PersonType AS Person_Type&#13;
+    FROM&#13;
+        AllPensionersInPay p&#13;
+        JOIN Simplified_Schema.ContactInfo c ON p.CRMID = c.Identifier&#13;
+        LEFT JOIN Enrichment_Schema.Stats_Canada_Gen_Labels scl ON YEAR(c.Birth_Date) &gt;= scl.Min_Year_Born&#13;
+        AND YEAR(c.Birth_Date) &lt;= scl.Max_Year_Born&#13;
+        LEFT JOIN Enrichment_Schema.WorkForce_Age_Group wfg ON c.Current_Age &gt;= wfg.Min_Age&#13;
+        AND c.Current_Age &lt;= wfg.Max_Age&#13;
+        LEFT JOIN Enrichment_Schema.Stats_Canada_Age_Groups sca ON c.Current_Age &gt;= sca.Min_Age&#13;
+        AND c.Current_Age &lt;= sca.Max_Age&#13;
+        LEFT JOIN EnrichedAddress adr ON c.Identifier = adr.sim_identifier&#13;
+    WHERE&#13;
+        ParticipantFlag = 'No'&#13;
+        AND p.PensionPlan IN ('PSPP', 'LAPP', 'MEPP', 'SFPP', 'PJPP')&#13;
+        AND NOT EXISTS (&#13;
+            SELECT&#13;
+                mr.Identifier&#13;
+            FROM&#13;
+                Members mr&#13;
+            WHERE&#13;
+                p.CRMID = mr.Identifier&#13;
+                AND mr.Pension_Plan = p.PensionPlan&#13;
+        )&#13;
+)&#13;
+SELECT&#13;
+    *&#13;
+FROM&#13;
+    Members&#13;
+UNION&#13;
+SELECT&#13;
+    *&#13;
+FROM&#13;
+    NonMembers</script><incrementalScript/><incrementalMethod>0</incrementalMethod><incrementalCol/><properties><property key="spark.sql.autoBroadcastJoinThreshold" value="-1"/><property key="spark.driver.memory" value="2g"/></properties></transformer><transformer incremental="true" language="sql" table="Digital_Experience_Analytics_Schema.Member_Details"><script>SELECT
+    MemberIdentifier,
+    PensionPlan,
+    CreatedOnDate,
+    FirstName,
+    LastName,
+    EmployeeNumber,
+    DepartmentID,
+    CurrentPlanStatus,
+    CurrentPlanSubStatus,
+    PreviousPlanStatus,
+    Gender,
+    CurrentAge,
+    BirthDate,
+    MaritalStatus,
+    AgeGroup,
+    Generation,
+    WorkforceGroup,
+    TotalService,
+    int(BuybackFlag),
+    int(BuybackCount),
+    LatestEmployer,
+    Affiliation,
+    EmploymentType,
+    EmploymentSector,
+    City,
+    StateProvince,
+    AreaType,
+    Region,
+    Country,
+    ZipPostalCode,
+    AgeSort,
+    GenerationSort,
+    WorkforceGroupSort
+FROM
+    z_Digital_Experience_Analytics_Schema.Member_Details
+    WHERE 1=0</script><incrementalScript>WITH CreatedOnDates AS (
+    SELECT
+        DISTINCT MemberId AS MemberIdentifier,
+        PlanCode as PensionPlan,
+        to_date(OccurredOn) as CreatedOnDate
+    FROM
+        APSPlanAnalytics_Schema.Events
+    where
+        MemberId is NOT NULL
+    UNION
+    SELECT
+        DISTINCT MemberId AS MemberIdentifier,
+        PlanCode AS PensionPlan,
+        to_date(CreatedOn) as CreatedOnDate
+    FROM
+        APSPlanAnalytics_Schema.Sessions
+    where
+        MemberId is NOT NULL
+)
+SELECT
+    DISTINCT IPC.MemberIdentifier,
+    IPC.PensionPlan,
+    IPC.CreatedOnDate,
+    EXP.First_Name AS FirstName,
+    EXP.Last_Name AS LastName,
+    EXP.Employee_Number AS EmployeeNumber,
+    EXP.Department_ID AS DepartmentID,
+    EXP.Current_Plan_Status AS CurrentPlanStatus,
+    EXP.Current_Plan_Sub_Status AS CurrentPlanSubStatus,
+    EXP.Previous_Plan_Status AS PreviousPlanStatus,
+    EXP.Gender,
+    EXP.Current_Age AS CurrentAge,
+    EXP.Birth_Date AS BirthDate,
+    EXP.Marital_Status AS MaritalStatus,
+    EXP.Age_Group AS AgeGroup,
+    EXP.Generation,
+    EXP.Workforce_Group AS WorkforceGroup,
+    EXP.Total_Service AS TotalService,
+    int(EXP.Buy_Back_Flag) AS BuybackFlag,
+    int(EXP.Buy_Back_Count) AS BuybackCount,
+    EXP.Latest_Employer AS LatestEmployer,
+    EXP.Affiliation,
+    EXP.Employment_Type AS EmploymentType,
+    EXP.Employment_Sector AS EmploymentSector,
+    EXP.City,
+    EXP.State_Province_Name AS StateProvince,
+    EXP.Area_Type AS AreaType,
+    EXP.Region,
+    EXP.Country,
+    EXP.Zip_Postal_Code AS ZipPostalCode,
+    EXP.Age_Sort AS AgeSort,
+    EXP.Generation_Sort AS GenerationSort,
+    EXP.Workforce_Group_Sort AS WorkforceGroupSort
+FROM
+    CreatedOnDates IPC
+    LEFT JOIN Digital_Experience_Analytics_Schema.Current_Member_Details EXP ON IPC.MemberIdentifier = EXP.Identifier
+    AND IPC.PensionPlan = EXP.Pension_Plan
+WHERE
+    IPC.CreatedOnDate &gt; ?</incrementalScript><incrementalMethod>1</incrementalMethod><incrementalCol>CreatedOnDate</incrementalCol><properties/></transformer><transformer incremental="true" language="sql" table="Digital_Experience_Analytics_Schema.Website_Events"><script>SELECT
+    EventIdentifier,
+    ClientId,
+    Created,
+    EventName,
+    EventTime,
+    IF(PensionPlan='PSMPP','CMPP',PensionPlan) AS PensionPlan,
+    MemberIdentifier,
+    MIN(
+        CASE
+            EventParameter
+            WHEN 'hostName' THEN ParameterValue
+        END
+    ) AS HostName,
+    MIN(
+        CASE
+            EventParameter
+            WHEN 'pagePath' THEN ParameterValue
+        END
+    ) AS PagePath,
+    MIN(
+        CASE
+            EventParameter
+            WHEN 'pageLocation' THEN ParameterValue
+        END
+    ) AS PageLocation,
+    MIN(
+        CASE
+            EventParameter
+            WHEN 'pageTitle' THEN ParameterValue
+        END
+    ) AS PageTitle,
+    MIN(
+        CASE
+            EventParameter
+            WHEN 'pageReferrer' THEN ParameterValue
+        END
+    ) AS PageReferrer,
+    MIN(
+        CASE
+            EventParameter
+            WHEN 'userEngagementDuration' THEN ParameterValue
+        END
+    ) AS UserEngagementDuration,
+    MIN(
+        CASE
+            EventParameter
+            WHEN 'customEvent:link_url' THEN ParameterValue
+        END
+    ) AS LinkUrl,
+    MIN(
+        CASE
+            WHEN EventParameter not in (
+                'hostName',
+                'pagePath',
+                'pageLocation',
+                'pageTitle',
+                'pageReferrer',
+                'customEvent:link_url',
+                'userEngagementDuration'
+            ) THEN EventParameter
+            ELSE NULL
+        END
+    ) AS CustomParameterName,
+    MIN(
+        CASE
+            WHEN EventParameter not in (
+                'hostName',
+                'pagePath',
+                'pageLocation',
+                'pageTitle',
+                'pageReferrer',
+                'customEvent:link_url',
+                'userEngagementDuration'
+            ) THEN ParameterValue
+            ELSE NULL
+        END
+    ) AS CustomParameterValue,
+     to_date(EventTime) AS EventDate
+FROM
+    Digital_Experience_Analytics_Schema.All_Events AS AE
+WHERE
+    EventParameter NOT IN ('customEvent:stepname', 'customEvent:result')
+    AND PensionPlan NOT IN ('KNOW','CORP')
+GROUP BY
+    EventIdentifier,
+    ClientId,
+    Created,
+    EventName,
+    EventTime,
+    PensionPlan,
+    MemberIdentifier</script><incrementalScript>SELECT&#13;
+    EventIdentifier,&#13;
+    ClientId,&#13;
+    Created,&#13;
+    EventName,&#13;
+    EventTime,&#13;
+    IF(PensionPlan='PSMPP','CMPP',PensionPlan) AS PensionPlan,&#13;
+    MemberIdentifier,&#13;
+    MIN(&#13;
+        CASE&#13;
+            EventParameter&#13;
+            WHEN 'hostName' THEN ParameterValue&#13;
+        END&#13;
+    ) AS HostName,&#13;
+    MIN(&#13;
+        CASE&#13;
+            EventParameter&#13;
+            WHEN 'pagePath' THEN ParameterValue&#13;
+        END&#13;
+    ) AS PagePath,&#13;
+    MIN(&#13;
+        CASE&#13;
+            EventParameter&#13;
+            WHEN 'pageLocation' THEN ParameterValue&#13;
+        END&#13;
+    ) AS PageLocation,&#13;
+    MIN(&#13;
+        CASE&#13;
+            EventParameter&#13;
+            WHEN 'pageTitle' THEN ParameterValue&#13;
+        END&#13;
+    ) AS PageTitle,&#13;
+    MIN(&#13;
+        CASE&#13;
+            EventParameter&#13;
+            WHEN 'pageReferrer' THEN ParameterValue&#13;
+        END&#13;
+    ) AS PageReferrer,&#13;
+    MIN(&#13;
+        CASE&#13;
+            EventParameter&#13;
+            WHEN 'userEngagementDuration' THEN ParameterValue&#13;
+        END&#13;
+    ) AS UserEngagementDuration,&#13;
+    MIN(&#13;
+        CASE&#13;
+            EventParameter&#13;
+            WHEN 'customEvent:link_url' THEN ParameterValue&#13;
+        END&#13;
+    ) AS LinkUrl,&#13;
+    MIN(&#13;
+        CASE&#13;
+            WHEN EventParameter not in (&#13;
+                'hostName',&#13;
+                'pagePath',&#13;
+                'pageLocation',&#13;
+                'pageTitle',&#13;
+                'pageReferrer',&#13;
+                'customEvent:link_url',&#13;
+                'userEngagementDuration'&#13;
+            ) THEN EventParameter&#13;
+            ELSE NULL&#13;
+        END&#13;
+    ) AS CustomParameterName,&#13;
+    MIN(&#13;
+        CASE&#13;
+            WHEN EventParameter not in (&#13;
+                'hostName',&#13;
+                'pagePath',&#13;
+                'pageLocation',&#13;
+                'pageTitle',&#13;
+                'pageReferrer',&#13;
+                'customEvent:link_url',&#13;
+                'userEngagementDuration'&#13;
+            ) THEN ParameterValue&#13;
+            ELSE NULL&#13;
+        END&#13;
+    ) AS CustomParameterValue,&#13;
+     to_date(EventTime) AS EventDate&#13;
+FROM&#13;
+    Digital_Experience_Analytics_Schema.All_Events AS AE&#13;
+WHERE&#13;
+    EventParameter NOT IN ('customEvent:stepname', 'customEvent:result')  &#13;
+    AND PensionPlan NOT IN ('KNOW','CORP')&#13;
+    AND Created &gt; ?&#13;
+GROUP BY&#13;
+    EventIdentifier,&#13;
+    ClientId,&#13;
+    Created,&#13;
+    EventName,&#13;
+    EventTime,&#13;
+    PensionPlan,&#13;
+    MemberIdentifier</incrementalScript><incrementalMethod>1</incrementalMethod><incrementalCol>Created</incrementalCol><properties/></transformer><dataset callbackOn="false" callbackURL="" displaySource="LocalFiles / Digital_Experience_Analytics_Schema/GA4_Event_Steps.csv" source="LocalFiles" subType="local" table="Digital_Experience_Analytics_Schema.YPP_Event_Steps" type="fs" version="2.2.0.0"><property name="fileType">csv,tsv,tab,txt</property><property name="incremental">false</property><property name="hasHeader">true</property><property name="rowsToSkip">0</property><property name="wildcardunion">false</property><property name="filename">Digital_Experience_Analytics_Schema/GA4_Event_Steps.csv</property><property name="directoryname"/><property name="include"/><property name="exclude"/><property name="recursive">false</property><property name="includeFilenameAsColumn">false</property><property name="filenameColumnName"/><property name="worksheet"/><property name="filenameUpdate"/><property name="worksheetUpdate"/><property name="dateformat">auto</property><property name="timestampFormat">auto</property><property name="charset">UTF-8</property><property name="sep">,</property><property name="chunkingEnabled">false</property><property name="chunkSize">0</property><property name="useExternalExtractor">false</property><property name="sparkParallelizationFactor">4</property><property name="sparkMemory">1</property></dataset><dataset callbackOn="false" callbackURL="" displaySource="LocalFiles / Digital_Experience_Analytics_Schema/GA4_Event_Results.csv" source="LocalFiles" subType="local" table="Digital_Experience_Analytics_Schema.YPP_Event_Results" type="fs" version="2.2.0.0"><property name="fileType">csv,tsv,tab,txt</property><property name="incremental">false</property><property name="hasHeader">true</property><property name="rowsToSkip">0</property><property name="wildcardunion">false</property><property name="filename">Digital_Experience_Analytics_Schema/GA4_Event_Results.csv</property><property name="directoryname"/><property name="include"/><property name="exclude"/><property name="recursive">false</property><property name="includeFilenameAsColumn">false</property><property name="filenameColumnName"/><property name="worksheet"/><property name="filenameUpdate"/><property name="worksheetUpdate"/><property name="dateformat">auto</property><property name="timestampFormat">auto</property><property name="charset">UTF-8</property><property name="sep">,</property><property name="chunkingEnabled">false</property><property name="chunkSize">0</property><property name="useExternalExtractor">false</property><property name="sparkParallelizationFactor">4</property><property name="sparkMemory">1</property></dataset></datasets></loader>
